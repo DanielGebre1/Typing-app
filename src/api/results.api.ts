@@ -25,3 +25,17 @@ export async function getLeaderboard(limit = 10): Promise<LeaderboardEntry[]> {
   );
   return res.data.data;
 }
+
+export interface TestResult {
+  id: string;
+  wpm: number;
+  rawWpm: number;
+  accuracy: number;
+  duration: number;
+  createdAt: string;
+}
+
+export async function getMyResults(): Promise<TestResult[]> {
+  const res = await api.get<{ success: boolean; data: TestResult[] }>("/api/results/me");
+  return res.data.data;
+}

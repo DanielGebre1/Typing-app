@@ -21,8 +21,7 @@ const Navbar: React.FC = () => {
           <NavLink
             to="/leaderboard"
             className={({ isActive }) =>
-              `text-xs font-medium ${
-                isActive ? "text-amber-400" : "text-slate-400 hover:text-slate-200"
+              `text-xs font-medium ${isActive ? "text-amber-400" : "text-slate-400 hover:text-slate-200"
               }`
             }
           >
@@ -34,10 +33,9 @@ const Navbar: React.FC = () => {
               <NavLink
                 to="/login"
                 className={({ isActive }) =>
-                  `rounded-md px-3 py-1.5 text-xs font-medium ${
-                    isActive
-                      ? "bg-slate-800 text-slate-100"
-                      : "text-slate-300 hover:text-slate-50"
+                  `rounded-md px-3 py-1.5 text-xs font-medium ${isActive
+                    ? "bg-slate-800 text-slate-100"
+                    : "text-slate-300 hover:text-slate-50"
                   }`
                 }
               >
@@ -46,10 +44,9 @@ const Navbar: React.FC = () => {
               <NavLink
                 to="/register"
                 className={({ isActive }) =>
-                  `rounded-md px-3 py-1.5 text-xs font-semibold ${
-                    isActive
-                      ? "bg-amber-400 text-slate-950"
-                      : "bg-amber-500/90 text-slate-950 hover:bg-amber-400"
+                  `rounded-md px-3 py-1.5 text-xs font-semibold ${isActive
+                    ? "bg-amber-400 text-slate-950"
+                    : "bg-amber-500/90 text-slate-950 hover:bg-amber-400"
                   }`
                 }
               >
@@ -57,10 +54,16 @@ const Navbar: React.FC = () => {
               </NavLink>
             </div>
           ) : (
-            <div className="flex items-center gap-3">
-              <span className="hidden text-xs text-slate-300 sm:inline">
+            <div className="flex items-center gap-4">
+              <NavLink
+                to="/profile"
+                className={({ isActive }) =>
+                  `text-xs font-medium sm:inline ${isActive ? "text-amber-400" : "text-slate-300 hover:text-slate-100"
+                  }`
+                }
+              >
                 {user?.name}
-              </span>
+              </NavLink>
               <button
                 type="button"
                 onClick={logout}

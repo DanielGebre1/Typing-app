@@ -6,6 +6,7 @@ import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Leaderboard from "./pages/Leaderboard";
+import Profile from "./pages/Profile";
 
 const App: React.FC = () => {
   return (
@@ -19,8 +20,7 @@ const App: React.FC = () => {
           <Route path="/register" element={<Register />} />
 
           <Route element={<ProtectedRoute />}>
-            {/* Example of a protected route; you can add more later */}
-            {/* <Route path="/dashboard" element={<Dashboard />} /> */}
+            <Route path="/profile" element={<Profile />} />
           </Route>
         </Routes>
       </main>

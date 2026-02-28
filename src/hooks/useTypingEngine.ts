@@ -139,6 +139,11 @@ export function useTypingEngine(): UseTypingEngineResult {
         return;
       }
 
+      if (e.repeat) {
+        e.preventDefault();
+        return;
+      }
+
       if (!hasStarted) {
         setHasStarted(true);
         setIsRunning(true);
