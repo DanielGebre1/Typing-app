@@ -1,15 +1,16 @@
-import React, { useEffect, useState } from "react";
-import { fetchLeaderboard, type LeaderboardEntry } from "../api/auth.api";
+import React, { useEffect, useState, useCallback } from "react";
+import { LeaderboardEntry } from "../api/auth.api";
+import { getLeaderboard } from "../api/results.api";
 
 const Leaderboard: React.FC = () => {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadLeaderboard = useCallback(() => {
     setIsLoading(true);
     setError(null);
-    fetchLeaderboard(10)
+    getLeaderboard(10)
       .then((data) => setEntries(data))
       .catch((err: any) => {
         const message =
@@ -18,6 +19,19 @@ const Leaderboard: React.FC = () => {
       })
       .finally(() => setIsLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadLeaderboard();
+
+    const handleRefresh = () => {
+      loadLeaderboard();
+    };
+
+    window.addEventListener("leaderboard_refresh", handleRefresh);
+    return () => {
+      window.removeEventListener("leaderboard_refresh", handleRefresh);
+    };
+  }, [loadLeaderboard]);
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6">

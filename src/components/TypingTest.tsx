@@ -22,9 +22,14 @@ const TypingTest: React.FC = () => {
     hasFinished,
     progress,
     stats,
+    isSaving,
+    saveError,
+    saveSuccess,
+    isAuthenticated,
     inputRef,
     handleKeyDown,
     restart,
+    retrySave,
   } = useTypingEngine();
 
   return (
@@ -60,7 +65,7 @@ const TypingTest: React.FC = () => {
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2 text-right">
               <span className="text-amber-400" aria-hidden>
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
               </span>
               <div>
                 <p className="text-2xl font-semibold text-slate-50 tabular-nums">
@@ -115,7 +120,12 @@ const TypingTest: React.FC = () => {
       <ResultModal
         isOpen={hasFinished}
         stats={stats}
+        isSaving={isSaving}
+        saveError={saveError}
+        saveSuccess={saveSuccess}
+        isAuthenticated={isAuthenticated}
         onRestart={restart}
+        onRetrySave={retrySave}
       />
     </>
   );

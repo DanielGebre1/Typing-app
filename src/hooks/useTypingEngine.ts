@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { saveResult } from "../api/results.api";
+import { useAuthStore } from "../store/auth.store";
 
 const TEST_DURATION_SECONDS = 60;
 
@@ -35,9 +37,14 @@ export interface UseTypingEngineResult {
   hasFinished: boolean;
   progress: number;
   stats: TypingStats;
+  isSaving: boolean;
+  saveError: string | null;
+  saveSuccess: boolean;
+  isAuthenticated: boolean;
   inputRef: React.RefObject<HTMLInputElement>;
   handleKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   restart: () => void;
+  retrySave: () => void;
 }
 
 function getRandomLine(): string {
@@ -63,6 +70,13 @@ export function useTypingEngine(): UseTypingEngineResult {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [correctChars, setCorrectChars] = useState(0);
   const [totalTypedChars, setTotalTypedChars] = useState(0);
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const savedRef = useRef(false);
+
+  const { isAuthenticated } = useAuthStore();
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -208,6 +222,11 @@ export function useTypingEngine(): UseTypingEngineResult {
     setCorrectChars(0);
     setTotalTypedChars(0);
 
+    setIsSaving(false);
+    setSaveError(null);
+    setSaveSuccess(false);
+    savedRef.current = false;
+
     window.setTimeout(() => {
       inputRef.current?.focus();
     }, 0);
@@ -238,6 +257,39 @@ export function useTypingEngine(): UseTypingEngineResult {
     };
   }, [correctChars, totalTypedChars, elapsedSeconds]);
 
+  const attemptSaveResult = useCallback(async () => {
+    if (!isAuthenticated) return;
+    if (savedRef.current) return;
+
+    setIsSaving(true);
+    setSaveError(null);
+    setSaveSuccess(false);
+
+    try {
+      await saveResult({
+        wpm: stats.wpm,
+        rawWpm: stats.rawWpm,
+        accuracy: stats.accuracy,
+        duration: TEST_DURATION_SECONDS, // sending the configured standard test duration
+      });
+      setSaveSuccess(true);
+      savedRef.current = true;
+      // Dispatch custom event to let leaderboard update
+      window.dispatchEvent(new CustomEvent("leaderboard_refresh"));
+    } catch (err: any) {
+      const msg = err.response?.data?.message || err.message || "Failed to save result";
+      setSaveError(msg);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [isAuthenticated, stats]);
+
+  useEffect(() => {
+    if (hasFinished) {
+      attemptSaveResult();
+    }
+  }, [hasFinished, attemptSaveResult]);
+
   const progress = 1 - timeLeft / TEST_DURATION_SECONDS;
 
   return {
@@ -250,8 +302,13 @@ export function useTypingEngine(): UseTypingEngineResult {
     hasFinished,
     progress,
     stats,
+    isSaving,
+    saveError,
+    saveSuccess,
+    isAuthenticated,
     inputRef,
     handleKeyDown,
     restart,
+    retrySave: attemptSaveResult,
   };
 }
