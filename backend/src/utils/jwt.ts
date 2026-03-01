@@ -9,7 +9,7 @@ export interface JwtPayload {
 }
 
 export function signToken(payload: JwtPayload): string {
-  const options: jwt.SignOptions = { expiresIn };
+  const options: jwt.SignOptions = { expiresIn: expiresIn as any };
   return jwt.sign(payload, secret, options);
 }
 

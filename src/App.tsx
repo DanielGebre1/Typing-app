@@ -7,6 +7,8 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Leaderboard from "./pages/Leaderboard";
 import Profile from "./pages/Profile";
+import RaceLobby from "./pages/RaceLobby";
+import RaceRoom from "./pages/RaceRoom";
 
 const App: React.FC = () => {
   return (
@@ -16,6 +18,8 @@ const App: React.FC = () => {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
+          <Route path="/multiplayer" element={<RaceLobby />} />
+          <Route path="/multiplayer/:roomId" element={<RaceRoom />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
 

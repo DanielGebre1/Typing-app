@@ -28,6 +28,16 @@ const Navbar: React.FC = () => {
             Leaderboard
           </NavLink>
 
+          <NavLink
+            to="/multiplayer"
+            className={({ isActive }) =>
+              `text-xs font-medium ${isActive ? "text-amber-400" : "text-slate-400 hover:text-slate-200"
+              }`
+            }
+          >
+            Multiplayer
+          </NavLink>
+
           {!isAuthenticated ? (
             <div className="flex items-center gap-2">
               <NavLink
