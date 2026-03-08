@@ -1,4 +1,6 @@
 import { Server } from "socket.io";
+import { calculateMultiplayerRatings, type RatingChange } from "../utils/elo.js";
+import * as raceHistoryService from "../services/raceHistoryService.js";
 
 export interface Player {
     userId: string;
@@ -8,6 +10,7 @@ export interface Player {
     finished: boolean;
     finishTime?: number;
     isReady: boolean;
+    rating?: number;
 }
 
 export interface Room {
@@ -17,6 +20,8 @@ export interface Room {
     status: "waiting" | "countdown" | "racing" | "finished";
     startTime: number;
     results: Player[];
+    ranked: boolean;
+    ratingChanges?: RatingChange[];
 }
 
 const TEXTS = [
@@ -42,7 +47,7 @@ export class RoomManager {
         return TEXTS[Math.floor(Math.random() * TEXTS.length)];
     }
 
-    createRoom(socketId: string, userId: string, name: string): Room {
+    createRoom(socketId: string, userId: string, name: string, ranked: boolean = false): Room {
         const roomId = this.generateRoomId();
         const newRoom: Room = {
             id: roomId,
@@ -60,6 +65,36 @@ export class RoomManager {
             status: "waiting",
             startTime: 0,
             results: [],
+            ranked,
+        };
+        this.rooms.set(roomId, newRoom);
+        return newRoom;
+    }
+
+    /**
+     * Create a ranked room for matched players from matchmaking.
+     * All players are auto-joined and auto-readied.
+     */
+    createRankedRoom(
+        players: { socketId: string; userId: string; userName: string; rating: number }[]
+    ): Room {
+        const roomId = this.generateRoomId();
+        const newRoom: Room = {
+            id: roomId,
+            players: players.map((p) => ({
+                userId: p.userId,
+                name: p.userName,
+                socketId: p.socketId,
+                progress: 0,
+                finished: false,
+                isReady: true,
+                rating: p.rating,
+            })),
+            text: this.getRandomText(),
+            status: "waiting",
+            startTime: 0,
+            results: [],
+            ranked: true,
         };
         this.rooms.set(roomId, newRoom);
         return newRoom;
@@ -109,7 +144,7 @@ export class RoomManager {
         return room;
     }
 
-    private startCountdown(room: Room) {
+    startCountdown(room: Room) {
         room.status = "countdown";
         this.io.to(room.id).emit("countdown_start", room);
 
@@ -152,12 +187,11 @@ export class RoomManager {
 
         // Anti-cheat: Ensure minimum time has passed for this amount of progress
         const elapsedTime = Date.now() - room.startTime;
-        const minTimeForProgress = (progress / 100) * 1000; // E.g., at least 1000ms for 100% (impossible speed 1200wpm)
+        const minTimeForProgress = (progress / 100) * 1000;
         if (elapsedTime < minTimeForProgress) {
             console.warn(`Suspicious fast typing for user ${userId}`);
             return room;
         }
-
 
         player.progress = Math.min(100, progress);
 
@@ -180,7 +214,7 @@ export class RoomManager {
         }
     }
 
-    private endRace(room: Room) {
+    private async endRace(room: Room) {
         room.status = "finished";
 
         // Set finished for any players who didn't finish
@@ -193,6 +227,50 @@ export class RoomManager {
         });
 
         room.results.sort((a, b) => (a.finishTime || 0) - (b.finishTime || 0));
+
+        // Handle ranked rating updates
+        if (room.ranked) {
+            try {
+                const playerRatings = room.results.map((p, index) => ({
+                    userId: p.userId,
+                    rating: p.rating || 1000,
+                    position: index + 1,
+                }));
+
+                const ratingChanges = calculateMultiplayerRatings(playerRatings);
+                room.ratingChanges = ratingChanges;
+
+                // Build race history results
+                const historyResults = room.results.map((p, index) => {
+                    const rc = ratingChanges.find((r) => r.userId === p.userId);
+                    return {
+                        userId: p.userId,
+                        name: p.name,
+                        position: index + 1,
+                        ratingBefore: rc?.oldRating || 1000,
+                        ratingAfter: rc?.newRating || 1000,
+                    };
+                });
+
+                // Save race history
+                await raceHistoryService.saveRaceHistory(room.id, historyResults, true);
+
+                // Update user ratings in DB
+                const ratingUpdates = ratingChanges.map((rc, index) => ({
+                    userId: rc.userId,
+                    newRating: rc.newRating,
+                    won: index === 0, // First place wins
+                }));
+                await raceHistoryService.updateUserRatings(ratingUpdates);
+
+                // Emit rating update to all players in the room
+                this.io.to(room.id).emit("rating_updated", ratingChanges);
+
+                console.log(`[Ranked] Race ${room.id} finished. Rating changes:`, ratingChanges);
+            } catch (error) {
+                console.error("[Ranked] Failed to process rating updates:", error);
+            }
+        }
 
         this.io.to(room.id).emit("race_results", room);
     }
@@ -216,5 +294,12 @@ export class RoomManager {
                 break;
             }
         }
+    }
+
+    /**
+     * Get a room by its ID.
+     */
+    getRoom(roomId: string): Room | undefined {
+        return this.rooms.get(roomId);
     }
 }

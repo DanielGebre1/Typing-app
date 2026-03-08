@@ -4,6 +4,10 @@ export interface User {
   id: string;
   name: string;
   email: string;
+  rating: number;
+  totalRaces: number;
+  wins: number;
+  losses: number;
   createdAt: string;
 }
 

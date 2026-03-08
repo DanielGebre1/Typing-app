@@ -10,13 +10,18 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  name      String
-  email     String   @unique
-  password  String
-  createdAt DateTime @default(now())
+  id         String   @id @default(uuid())
+  name       String
+  email      String   @unique
+  password   String
+  rating     Int      @default(1000)
+  totalRaces Int      @default(0)
+  wins       Int      @default(0)
+  losses     Int      @default(0)
+  createdAt  DateTime @default(now())
 
-  results TypingResult[]
+  results            TypingResult[]
+  raceParticipations RaceHistory[] @relation("RaceParticipants")
 }
 
 model TypingResult {
@@ -31,4 +36,16 @@ model TypingResult {
 
   @@index([userId])
   @@index([wpm(sort: Desc)])
+}
+
+model RaceHistory {
+  id           String   @id @default(uuid())
+  roomId       String
+  participants User[]   @relation("RaceParticipants")
+  results      Json     // Array of { userId, name, position, ratingBefore, ratingAfter }
+  ranked       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([roomId])
+  @@index([createdAt])
 }

@@ -9,6 +9,14 @@ export interface Player {
     finished: boolean;
     finishTime?: number;
     isReady: boolean;
+    rating?: number;
+}
+
+export interface RatingChange {
+    userId: string;
+    oldRating: number;
+    newRating: number;
+    change: number;
 }
 
 export interface Room {
@@ -18,17 +26,28 @@ export interface Room {
     status: "waiting" | "countdown" | "racing" | "finished";
     startTime: number;
     results: Player[];
+    ranked: boolean;
+    ratingChanges?: RatingChange[];
 }
 
 interface RaceState {
     room: Room | null;
     error: string | null;
 
+    // Matchmaking state
+    isSearching: boolean;
+    searchStartTime: number | null;
+    ratingChanges: RatingChange[] | null;
+
     createRoom: (userId: string, name: string) => void;
     joinRoom: (roomId: string, userId: string, name: string) => void;
     leaveRoom: () => void;
     setReady: (roomId: string, userId: string) => void;
     updateProgress: (roomId: string, userId: string, progress: number) => void;
+
+    // Matchmaking actions
+    joinMatchmaking: (userId: string) => void;
+    leaveMatchmaking: () => void;
 
     initSocketListeners: () => void;
     cleanupSocketListeners: () => void;
@@ -37,6 +56,9 @@ interface RaceState {
 export const useRaceStore = create<RaceState>((set) => ({
     room: null,
     error: null,
+    isSearching: false,
+    searchStartTime: null,
+    ratingChanges: null,
 
     createRoom: (userId, name) => {
         socket.connect();
@@ -50,7 +72,7 @@ export const useRaceStore = create<RaceState>((set) => ({
 
     leaveRoom: () => {
         socket.disconnect();
-        set({ room: null, error: null });
+        set({ room: null, error: null, ratingChanges: null });
     },
 
     setReady: (roomId, userId) => {
@@ -59,6 +81,17 @@ export const useRaceStore = create<RaceState>((set) => ({
 
     updateProgress: (roomId, userId, progress) => {
         socket.emit("typing_progress", { roomId, userId, progress });
+    },
+
+    joinMatchmaking: (userId) => {
+        socket.connect();
+        socket.emit("join_matchmaking", { userId });
+        set({ isSearching: true, searchStartTime: Date.now(), error: null });
+    },
+
+    leaveMatchmaking: () => {
+        socket.emit("leave_matchmaking");
+        set({ isSearching: false, searchStartTime: null });
     },
 
     initSocketListeners: () => {
@@ -100,8 +133,26 @@ export const useRaceStore = create<RaceState>((set) => ({
             }));
         });
 
+        // Matchmaking events
+        socket.on("matchmaking_found", (room: Room) => {
+            set({ room, isSearching: false, searchStartTime: null, error: null });
+        });
+
+        socket.on("matchmaking_status", (data: { status: string; queueSize?: number }) => {
+            if (data.status === "cancelled") {
+                set({ isSearching: false, searchStartTime: null });
+            }
+        });
+
+        socket.on("rating_updated", (ratingChanges: RatingChange[]) => {
+            set((state) => ({
+                ratingChanges,
+                room: state.room ? { ...state.room, ratingChanges } : null,
+            }));
+        });
+
         socket.on("error", (data: { message: string }) => {
-            set({ error: data.message });
+            set({ error: data.message, isSearching: false });
         });
     },
 
@@ -114,6 +165,9 @@ export const useRaceStore = create<RaceState>((set) => ({
         socket.off("progress_update");
         socket.off("race_results");
         socket.off("player_left");
+        socket.off("matchmaking_found");
+        socket.off("matchmaking_status");
+        socket.off("rating_updated");
         socket.off("error");
     },
 }));

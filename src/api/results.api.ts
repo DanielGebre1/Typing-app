@@ -39,3 +39,20 @@ export async function getMyResults(): Promise<TestResult[]> {
   const res = await api.get<{ success: boolean; data: TestResult[] }>("/api/results/me");
   return res.data.data;
 }
+
+export interface RankedLeaderboardEntry {
+  id: string;
+  name: string;
+  rating: number;
+  totalRaces: number;
+  wins: number;
+  losses: number;
+}
+
+export async function getRankedLeaderboard(limit = 20): Promise<RankedLeaderboardEntry[]> {
+  const res = await api.get<{ success: boolean; data: RankedLeaderboardEntry[] }>(
+    "/api/leaderboard/ranked",
+    { params: { limit } }
+  );
+  return res.data.data;
+}
